@@ -1,0 +1,12 @@
+*
+!*/
+!.gitignore
+!README.md
+!setup.command
+!skills/claude-mac-route/SKILL.md
+!skills/claude-mac-route/agents/openai.yaml
+!skills/claude-mac-route/scripts/*.py
+!skills/claude-mac-route/references/*.md
+!tests/test_*.py
+**/__pycache__/
+.env*
