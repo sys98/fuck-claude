@@ -2,13 +2,13 @@
 
 ## 运行入口
 
-在技能目录执行 `python3 scripts/route.py`，仓库根目录可改用 `./setup.command`。两者均支持 `doctor`、`install`、`verify`、`desktop`、`uninstall`。本机安装后也可运行：
+在技能目录执行 `python3 scripts/route.py`，仓库根目录可改用 `./setup.command`。向导与其他操作请看[完整流程](migration.md)。两者均支持 `doctor`、`install`、`verify`、`desktop`、`uninstall`。本机安装后也可运行：
 
 ```bash
 python3 "$HOME/Library/Application Support/ClaudeMacRoute/route.py" verify
 ```
 
-使用 macOS 当前登录用户，不要 sudo。需要 Python 3.9+、官方 Claude Code 命令和 mihomo。内核按 PATH、Clash Verge Rev 应用内置位置、Homebrew 常用目录查找。支持 Intel 与 Apple Silicon 的路径，具体可用性以本机 doctor 和启动测试为准。若双击找不到工具，改用终端。若使用 Python 虚拟环境，请选择长期保留的解释器，登录服务会记录其路径。
+使用 macOS 当前登录用户，不要 sudo。需要 Python 3.9+ 和 mihomo。终端与 Orca 模式另需官方 Claude Code 命令。内核按 PATH、Clash Verge Rev 应用内置位置、Homebrew 常用目录查找。支持 Intel 与 Apple Silicon 的路径，具体可用性以本机 doctor 和启动测试为准。若双击找不到工具，改用终端。若使用 Python 虚拟环境，请选择长期保留的解释器，登录服务会记录其路径。
 
 ## 两种接入方式
 

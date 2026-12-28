@@ -252,6 +252,8 @@ def deploy(state, cfg):
         write(ROOT / "state.json", json.dumps(state))
         write(ROOT / "route.json", json.dumps(cfg))
         write(ROOT / "route.py", Path(__file__).read_bytes())
+        for module in ("workstation.py", "diagnostics.py"):
+            write(ROOT / module, Path(__file__).with_name(module).read_bytes())
         ENTRY.parent.mkdir(parents=True)
         import shlex
         write(ENTRY, "#!/bin/zsh -f\nexec " + shlex.join(
@@ -266,7 +268,7 @@ def deploy(state, cfg):
             if label == LABEL:
                 await_port(state["port"], lambda: launchctl("print", GUI + "/" + LABEL))
                 require(ready(state), "实际端口二号出口不符，撤销安装。")
-        require(not sp.run([str(ENTRY), "--version"], **QUIET, timeout=20).returncode,
+        require(not state["cli"] or not sp.run([str(ENTRY), "--version"], **QUIET, timeout=20).returncode,
                 "Claude Code 启动检查失败。")
     except BaseException:
         for label in reversed(active):
@@ -293,13 +295,22 @@ def uninstall():
     ENTRY.unlink(missing_ok=True)
     if ENTRY.parent.exists() and not any(ENTRY.parent.iterdir()):
         ENTRY.parent.rmdir()
-    for name in ("route.json", "route.py", "cache.db", "watch.json", "watch.tmp", "state.json"):
+    if (ROOT / "workstation.py").exists():
+        sys.dont_write_bytecode = True
+        import workstation
+        workstation.shortcuts(state, remove=True)
+    if (ROOT / "clash-local.js").exists():
+        saved = ROOT.with_name("ClaudeMacRoute-saved-" + str(time.time_ns()))
+        saved.mkdir(mode=0o700)
+        (ROOT / "clash-local.js").rename(saved / "clash-local.js")
+        print("扩展保留在", saved)
+    for name in ("workstation.py", "diagnostics.py", "shell-added", "route.json", "route.py", "cache.db", "watch.json", "watch.tmp", "state.json"):
         (ROOT / name).unlink(missing_ok=True)
     if not any(ROOT.iterdir()):
         ROOT.rmdir()
     else:
         print("保留目录内其他文件。")
-    print("已卸载专属入口和两个服务。请确认 Orca 已恢复原命令。")
+    print("已卸载专属入口和两个服务。请确认订阅扩展、浏览器代理和自定义命令已恢复。")
 
 
 def install(args):
@@ -311,7 +322,12 @@ def install(args):
                 "原安装不完整或后台服务未运行，请检查登录项。")
         require(verify(current), "现有线路校验未通过。")
         return
-    binary, cli = find_engine(), find_cli()
+    binary = find_engine()
+    try:
+        cli = find_cli()
+    except RuntimeError:
+        print("未找到 Claude Code，其他入口仍可使用。后续安装 CLI 后再验证命令。")
+        cli = None
     daily = args.daily if args.daily is not None else int(input("日常 Clash 混合端口 [7980] > ") or "7980")
     upstream = args.upstream
     if not args.subscription and upstream is None:
@@ -324,17 +340,22 @@ def install(args):
     require(expected.version == 4 and expected.is_global and not expected.is_multicast, "请输入公网 IPv4。")
     node = loopback(upstream, "ClaudeOnly") if upstream else subscription()
     state = dict(owner=MARK, engine=binary, cli=cli, python=sys.executable, expected=str(expected),
-                 port=args.port, daily=daily)
+                 port=args.port, daily=daily, upstream=upstream, ccbaga=args.ccbaga)
     cfg = config(args.port, daily, node, args.ccbaga)
     test_port = free_port()
     print("正在使用隔离端口验证，尚未安装服务。")
     with sandbox(binary, {**cfg, "mixed-port": test_port}):
         require(verify(dict(state, port=test_port)), "出口验证失败，未安装。")
+    if args.network:
+        import diagnostics
+        audit = {**cfg, "mixed-port": free_port(), "rules": ["NETWORK,UDP,REJECT", "MATCH,ClaudeOnly"]}
+        with sandbox(binary, audit):
+            diagnostics.compare(audit["mixed-port"], daily, str(expected))
     if args.check_only:
         print("临时验证结束，未安装服务。")
         return
     deploy(state, cfg)
-    print("安装完成。请把下方整行作为 Orca → 设置 → 智能体 → Claude 的命令")
+    print("独立出口安装完成。终端与可选 Orca 智能体使用以下入口")
     print(ENTRY)
     print("其他智能体和系统代理未改动。")
 
@@ -375,13 +396,15 @@ def main():
         state = load()
         if sys.argv[2:] not in (["--version"], ["-v"], ["--help"], ["-h"]):
             require(ready(state), "二号出口未通过检查，已阻止启动。")
-        os.execve(state["cli"], [state["cli"], *sys.argv[2:]], environment(state["port"]))
+        cli = state["cli"] if state["cli"] and os.access(state["cli"], os.X_OK) else find_cli()
+        os.execve(cli, [cli, *sys.argv[2:]], environment(state["port"]))
     os.umask(0o077)
     if command == "watch":
         return watch(load())
     parser = argparse.ArgumentParser(description="仅为本机 Claude 配置独立分流")
     actions = parser.add_subparsers(dest="action", required=True)
     p = actions.add_parser("install", help="安装或复检现有安装")
+    p.add_argument("--network", action="store_true", help="额外对比二号与日常 DNS、IPv6")
     p.add_argument("--check-only", action="store_true", help="仅在临时端口验证，不安装")
     p.add_argument("--daily", type=int, help="日常 Clash 混合端口")
     p.add_argument("--port", type=int, default=17892, help="独立入口，默认 17892")
@@ -399,7 +422,10 @@ def main():
     elif args.action == "doctor":
         print("系统", platform.system(), platform.machine(), "Python", platform.python_version())
         print("内核", find_engine())
-        print("Claude Code", find_cli())
+        try:
+            print("Claude Code", find_cli())
+        except RuntimeError:
+            print("未找到 Claude Code，桌面和浏览器模式可以独立运行。")
         print("Ruby", shutil.which("ruby") or "未找到，YAML 模式需要")
         print("Orca", "已安装" if Path("/Applications/Orca.app").exists() else "未检测到")
         print("本工具", "已安装" if ROOT.exists() else "未安装")

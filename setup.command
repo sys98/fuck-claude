@@ -9,7 +9,7 @@ if [[ "${1:-}" == skill ]]; then
   mkdir -p "${dest:h}"
   mkdir "$dest" || { echo '技能目录已存在，未覆盖。'; exit 1; }
   mkdir "$dest"/{agents,references,scripts}
-  for rel in SKILL.md agents/openai.yaml references/mac.md scripts/route.py; do
+  for rel in SKILL.md agents/openai.yaml references/mac.md references/migration.md scripts/route.py scripts/workstation.py scripts/diagnostics.py scripts/vps.py; do
     cp "skills/claude-mac-route/$rel" "$dest/$rel"
   done
   echo "技能已安装到 $dest，开启新会话后可用。"
@@ -21,4 +21,18 @@ if [[ -z "$exec_path" || ( "$exec_path" == /usr/bin/python3 && ! -d /Library/Dev
   exit 1
 fi
 "$exec_path" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else "需要 Python 3.9 或更新版本")'
-"$exec_path" skills/claude-mac-route/scripts/route.py "$@"
+export PYTHONDONTWRITEBYTECODE=1
+scripts=skills/claude-mac-route/scripts
+if (( $# == 0 )); then set -- wizard; fi
+case "$1" in
+  wizard|inventory|apps|preferences|clash|matrix|shortcuts|terminal|browser|network|rtc|simulate|test)
+    "$exec_path" "$scripts/workstation.py" "$@" ;;
+  --help|-h)
+    echo '整机：wizard inventory apps preferences shortcuts terminal browser'
+    echo '分流：install doctor verify desktop clash matrix uninstall'
+    echo '诊断：simulate test network rtc'
+    echo '其他：skill（安装技能） vps（仅显示新机计划）'
+    echo '查看独立出口参数请运行 ./setup.command install --help' ;;
+  vps) shift; "$exec_path" "$scripts/vps.py" "$@" ;;
+  *) "$exec_path" "$scripts/route.py" "$@" ;;
+esac

@@ -1,0 +1,72 @@
+# Mac 迁移手册
+
+## 先选路径
+
+- **同一出口，新 Mac**。不重装 VPS。原二号如果是单节点 Clash HTTPS 链接，在新电脑本机隐藏输入。也可以复用新机上已可用的专属 SOCKS5。后者必须和日常端口不同，且本身没有其他出口回退。
+- **接手一台已配置的 Mac**。先执行 inventory。遇到旧版 ClaudeRouteGuard、同名入口或端口占用先核实，不关闭原服务。历史版本的 `~/Desktop/Claude 本机保护` 和新目录分开。
+- **仅有空白服务器**。查看下方服务器分支。这是另一种可独立部署的实现，不假定与旧服务器相同协议，也不会替换原服务器。
+- **只做诊断**。inventory 仅查看本机状态。simulate 使用临时内核和假上游。install --check-only 使用临时目录和真实联网探测，不写入登录服务。
+- **保持隔离**。GoldCage 的 Docker 桌面、容器数据卷和原来的 VPS 隧道不参与本机迁移。历史住宅链式代理无需复制。不要把服务器口令、支付资料、Claude 身份或订阅文件放进项目。
+
+仓库内用 `./setup.command 操作`。只安装技能时，用 `python3 scripts/workstation.py 操作`。其中 doctor、install、verify、desktop 和 uninstall 属于 `scripts/route.py`。vps 属于 `scripts/vps.py`。
+
+## 1 · 新机准备
+
+1. 运行 inventory 对照六项应用。准备好 Git、Python 3.9+ 和日常订阅。YAML 解析使用 Ruby Psych。缺少 Ruby 时可以用 JSON 单节点订阅。使用长期保留的解释器。
+2. 运行 apps。若有 Homebrew 可逐项安装 [Clash Verge Rev](https://formulae.brew.sh/cask/clash-verge-rev)、[Claude Desktop](https://formulae.brew.sh/cask/claude)、[Claude Code](https://formulae.brew.sh/cask/claude-code)。不自动安装 Homebrew。没有 Homebrew 时向导会提供官方下载页面。Orca 按需安装。
+3. Apple Silicon 上可下载 [CCBaga 官方发布包](https://github.com/liseami/CCBaga/releases/latest)并与发布资产的 SHA-256 对照。下载后自行打开 DMG，把 A、B 放到「应用程序」。遇到已有版本不要直接替换。保持系统安全校验，无法验证开发者时先停止。Intel 机型可跳过，不下载 ARM 安装包。
+4. 执行 preferences。旧机为 America/Los_Angeles、en-US 优先、en_US，系统定位关闭。系统偏好按当前设备和实际需求选择，影响日历、地图和查找。语言切换可能要注销，务必先保存工作，重新登录后再执行 inventory。浏览器实际时区、网页语言、浏览器定位权限、Mac 定位服务是不同项目。
+5. 打开 Clash Verge，选择现有日常订阅，确认规则模式及混合端口。不要在项目中保存订阅。先核对普通网站能用。若新机希望由 Clash 接管系统流量，需要单独核实系统代理或 TUN，向导不会开启两者。
+
+## 2 · 分流与断网保护
+
+向导调用 install。独立入口默认 127.0.0.1 的 17892，日常混合端口默认 7980，示例二号 SOCKS5 为 17891，以该设备实际值为准。已确定参数时可直接运行以下命令。
+
+```bash
+./setup.command install --daily 7980 --upstream 17891 --ccbaga --network
+# 或使用单节点 HTTPS 订阅，在提示中输入
+./setup.command install --daily 7980 --subscription --ccbaga --network
+```
+
+两行二选一。省略 --ccbaga 则两个检测站点按日常规则走。--network 会用另一个临时端口专门测试二号，并对比日常出口，访问 ipify.org 与 ip-api.com。DNS 样本通过 HTTP 发起，只能作为参考。省略 --network 就不会执行额外探测。
+
+**Clash 订阅扩展**。运行 clash，输入唯一的目标订阅完整名称。私有目录生成 `~/Library/Application Support/ClaudeMacRoute/clash-local.js`，只含名称、规则和回环地址。务必只打开这个 JS，不要上传同目录的节点文件。记录原脚本以便恢复，在目标订阅的扩展脚本里使用。原脚本为空时粘贴完整代码。已有脚本时只复制 claudeRoute 函数，在原 main 内处理完配置后调用并返回其结果，例如把最后的 `return config` 改成 `return claudeRoute(config, profileName)`，并确保 main 的第二个参数为 profileName。若有多个返回分支逐一处理。不要覆盖其他逻辑，不要添加到全局脚本。参考 [Clash Verge 脚本接口](https://www.clashverge.dev/guide/script.html)。
+
+仅重新激活当前目标订阅。确认最前面新增五条后缀规则，选了检测例外时另有两条精确匹配。专用出口名 ClaudeMacRoute-Local，指向本机独立内核。普通域名仍交给原 Clash。如果客户端没有传入准确的 profileName，脚本保持原样，此时检查内核规则和 matrix，不要移除名称保护。如果本地节点导致策略组的 include-all 自动纳入，请先撤回扩展，使用应用级入口。使用扩展后停止本机保护服务会令匹配域名不可用，因此撤销顺序很重要。
+
+## 3 · 分别接入客户端
+
+- **桌面入口**。运行 shortcuts 创建七个 .command。原版桌面目录保留。启动桌面版前先保存工作并 ⌘Q，菜单栏常驻也要退出。直接点 Dock 图标不保证带专用参数。
+- **终端**。先执行 `~/.local/opt/claude-mac-route/claude --version`。需要使用裸命令时执行 terminal。确认后只追加一条带 ClaudeMacRoute 标记的 zsh 设置。打开全新终端运行 `whence -w claude` 和 `claude --version`。若已有同名函数或别名，工具会保留它，使用完整路径。启动前会核实两个出口，版本与帮助查询例外。
+- **CCBaga**。先运行 browser，由 A 打开 B。按当前版本的浏览器代理入口选择 HTTP，本机地址 127.0.0.1，端口使用向导输出，不填写账号密码。原代理先记录在自己的设备上。保存工作，从 A 正常退出并重新打开 B，不清空数据。若当前版本无代理入口，保留现有配置，单独记录未完成。打开「浏览器 → 环境核验 → 重新实测」。逐项读取出口、网页与本机时区、网页语言、本机首选语言、地区、平台、CPU、浏览器版本和两项定位结果。不同版本检测项目可能变化。不要只看总分，不把出口数据库的城市作为实际位置证明。普通检测站点与二号结果可能不同。
+- **Orca**。按[官方说明](https://orca.dev/docs/agents/claude-code)进入设置 → 智能体 → Claude → 命令，填入向导打印的绝对路径，不填参数栏。记录旧值，保留原打开方式、权限、模型、默认智能体和其他提供商。重新进入回读并新开本机会话。未登录时由本人完成官方登录。
+- **登录与账号**。在每个使用的客户端独立登录。不要同步旧机身份库、代理口令或浏览器资料目录。不要将网络检测和真实账号使用结果混为一谈。
+
+## 4 · 验收单
+
+| 项目 | 可复查的结果 |
+| --- | --- |
+| install / verify | 两项登录服务加载，专用 HTTP 和 SOCKS5 与普通域名对照 15/15 |
+| matrix | 目标订阅启用扩展后 18/18，核对原 Clash 的真实处理结果；仅应用级安装不要求原 Clash 中的 Claude 走二号 |
+| simulate / test | 两个假上游拒绝时无跨组回退，测试带和不带两个例外。test 另跑真实 15 项 |
+| network | 系统 IPv6 路由与上游实际返回分开记录。快照模式需另用 install --check-only --network 对照二号 |
+| rtc | 在 B 内打开终端给出的本机一次性页面。测试使用 Cloudflare STUN，等待 120 秒，只收计数。记录完成标记、映射、可见 IP、IPv6 和错误。未完成不能认定无泄漏 |
+| 自动恢复 | 保存工作后在合适时机真实唤醒或换网，按[后台说明](mac.md)核对检查时间并重跑 verify，不强制中断当前网络 |
+| 业务 | 各客户端开新会话，用户本人核实登录和正常对话。未测写未测，检查时不代发消息 |
+
+## 5 · 回滚与升级
+
+先保存工作并退出相关客户端，撤销目标订阅扩展并重新加载，还原 B 的代理和 Orca 的命令。若使用了 terminal，可在自己的编辑器删除 .zshrc 末尾带 ClaudeMacRoute 标记的对应行。卸载后这条语句会因入口不存在而跳过。运行 uninstall，删除本工具已知的服务、入口、未改动桌面快捷方式及私有节点配置。生成的 JS 会移至同层 ClaudeMacRoute-saved- 开头的目录。用户自行改过的系统设置、安装的应用、Codex 技能保持现状。
+
+升级旧仓库版本先确保手里还有原订阅，小心不要删除唯一的接入方式。新版本运行 install --check-only 核验后再按上面的顺序卸载并安装。若只升级技能，先将旧技能目录移出 skills 留作备份，再运行 skill，不要覆盖手工改动。
+
+## 新建独占 VPS
+
+**只迁移 Mac 的用户跳过本节。** `./setup.command vps` 默认只展示计划。此分支是供管理员审阅的可选模板，已测试配置生成和客户端解析，未在公网服务器完成部署验收。
+
+1. 限全新、独占、获授权的 Debian 12 或 13、systemd、固定公网 IPv4。需要管理员通过可信 SSH 客户端核实主机身份。**不要对现有 VPS 或有其他站点的主机运行**。先做快照，确认服务商和主机防火墙允许 TCP 18443（可改）、443、80。保留 SSH 原端口。IP 证书透明度日志会公开 IP。脚本不会修改防火墙、SSH、系统账号或 DNS。
+2. 在新服务器使用受信的软件源准备 Python 3、[shadowsocks-libev](https://manpages.debian.org/bookworm/shadowsocks-libev/ss-server.1.en.html) 的 ss-server、nginx 和 [Certbot 5.4+](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)。确保软件包附带的示例服务和默认站点未对外启动，尤其是 80、443。不要停止未知服务。脚本遇到占用会退出。Certbot 如通过专用虚拟环境安装，需把 /opt/certbot/bin 放到管理员 PATH 前面。
+3. 只将 `skills/claude-mac-route/scripts/vps.py` 传到这台服务器。管理员在服务器本地交互终端执行 `python3 vps.py --deploy-on-server`，按提示确认 IP、端口和证书协议。不要把 SSH 密码、证书或私密 URL 发给助手。安装生成加密 TCP 节点、随机 HTTPS 路径和四个单元，证书通过 Certbot standalone 在签发和续期时临时监听 80。不要关闭续期所需入站权限。
+4. 检查 `systemctl is-active claude-exit.service claude-sub.service claude-renew.timer`。订阅地址仅由本人在私密终端从 `/etc/claude-exit/private-url` 取用。它具有访问凭据的效力，不要在聊天、命令参数、屏幕录像或公共仓库中出现。在 Mac 使用 install --subscription --check-only 验收 HTTPS 下载和公网出口。该订阅为单节点 Clash JSON，可在兼容客户端使用；本安装器只导入快照。移动端需按客户端单独验证。
+5. 定时器每天两次检查短期证书并重载独立 nginx。用 `certbot renew --cert-name <公网IPv4> --dry-run` 验证续期条件，再核对下一次计时器和 HTTPS 的实际到期日。新建节点不会修改已有服务器。部署未完成时先检查现状，不盲目重跑。
+6. 仅在新机撤销此模板时，先让客户端恢复其他出口。管理员核实归属后运行 `systemctl disable --now claude-renew.timer claude-sub.service claude-exit.service`，确认续期任务已结束。四个单元为 /etc/systemd/system 下 claude-exit.service、claude-sub.service、claude-renew.service 与 claude-renew.timer。私有目录为 /etc/claude-exit。凭据、证书和防火墙由管理员单独处理，删除前先确认没有其他引用。更简单的整机回退是恢复部署前的空白快照。

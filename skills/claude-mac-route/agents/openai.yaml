@@ -1,4 +1,4 @@
 interface:
-  display_name: "Mac 上的 Claude 分流"
-  short_description: "为新 Mac 配置并验证 Claude 独立出口，保留日常订阅和其他智能体"
-  default_prompt: "用 $claude-mac-route 在这台 Mac 安装 Claude 专属分流，复核 Orca 并测试断网保护。"
+  display_name: "Claude 整机迁移与网络验收"
+  short_description: "迁移 Mac 上的 Claude 工作环境、专属出口、浏览器和客户端，保留原订阅"
+  default_prompt: "请用 $claude-mac-route 迁移这台 Mac 的完整 Claude 环境，先盘点再接入二号，最后按客户端和网络逐项验收。"
