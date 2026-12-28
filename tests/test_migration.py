@@ -46,7 +46,7 @@ class Migration(unittest.TestCase):
                                              env={"HOME": tmp}, text=True)
                     self.assertEqual(result.strip(), expected)
                 w.shortcuts(state)
-                self.assertEqual(len(list(w.DESK.glob("*.command"))), 9)
+                self.assertEqual(len(list(w.DESK.glob("*.command"))), 10)
                 for path in w.DESK.iterdir():
                     sp.run(["/bin/zsh", "-n", str(path)], check=True)
                 user = w.DESK / "启动 Claude Code.command"

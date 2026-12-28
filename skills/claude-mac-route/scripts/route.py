@@ -252,7 +252,7 @@ def deploy(state, cfg):
         write(ROOT / "state.json", json.dumps(state))
         write(ROOT / "route.json", json.dumps(cfg))
         write(ROOT / "route.py", Path(__file__).read_bytes())
-        for module in ("workstation.py", "browser_check.py", "location.swift", "diagnostics.py"):
+        for module in ("workstation.py", "browser_check.py", "reinstall.py", "location.swift", "diagnostics.py"):
             write(ROOT / module, Path(__file__).with_name(module).read_bytes())
         ENTRY.parent.mkdir(parents=True)
         import shlex
@@ -304,7 +304,7 @@ def uninstall():
         saved.mkdir(mode=0o700)
         (ROOT / "clash-local.js").rename(saved / "clash-local.js")
         print("扩展保留在", saved)
-    for name in ("workstation.py", "browser_check.py", "location.swift", "diagnostics.py", "shell-added", "route.json", "route.py", "cache.db", "watch.json", "watch.tmp", "state.json"):
+    for name in ("workstation.py", "browser_check.py", "reinstall.py", "location.swift", "diagnostics.py", "shell-added", "route.json", "route.py", "cache.db", "watch.json", "watch.tmp", "state.json"):
         (ROOT / name).unlink(missing_ok=True)
     if not any(ROOT.iterdir()):
         ROOT.rmdir()

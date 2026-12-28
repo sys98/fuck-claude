@@ -249,6 +249,7 @@ def shortcut_data(state):
              "启动 Claude Desktop": [state["python"], str(r.ROOT / "route.py"), "desktop"],
              "启动 CCBaga-A": prefix + ["browser"],
              "复测分流与断网保护": prefix + ["test"],
+             "卸载并重装 Claude 两个客户端": [state["python"], str(r.ROOT / "reinstall.py"), "--apply", "--reset-data"],
              "关闭本机定位服务": ["/usr/bin/swift", str(r.ROOT / "location.swift"), "--off"],
              "核验当前 Baga 身份": prefix + ["browser-check"],
              "检测 DNS 和 IPv6": prefix + ["network"],
@@ -314,6 +315,12 @@ def wizard():
     if (r.HOME / "Library/Application Support/ClaudeRouteGuard").exists() and not r.ROOT.exists():
         print("旧版正在使用独立目录。本向导只在新 Mac 部署，可运行 simulate 或 install --check-only。")
         return
+    if available("Claude") or available("Claude Code") or (r.HOME / ".local/share/claude").exists():
+        reinstall = [sys.executable, str(SCRIPTS / "reinstall.py")]
+        sp.run(reinstall, check=True)
+        if yes("卸载已有 Claude 桌面版和 CLI，再重新安装两者？"):
+            reset = yes("还要移走旧登录、历史、配置及缓存？将需要重新登录。")
+            sp.run(reinstall + ["--apply"] + (["--reset-data"] if reset else []), check=True)
     if yes("检查并按需安装缺少的应用？"):
         apps()
     if yes("逐项核对时区、语言、地区和定位？"):

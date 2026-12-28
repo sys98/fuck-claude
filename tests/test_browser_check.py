@@ -16,7 +16,7 @@ class BrowserTests(TestCase):
         self.ip = "192.0.2.1"
         self.page = dict(zone=self.local["zone"], tz=self.local["zone"], language="en-US",
                          country="US", ip=self.ip, cpu=10, mac=True, version=self.local["engine"],
-                         os=self.local["os"], permission="denied")
+                         os=self.local["os"], permission="denied", source="geo", limited=0)
 
     def test_current_identity(self):
         self.assertTrue(bc.valid(self.page))
@@ -36,6 +36,14 @@ class BrowserTests(TestCase):
         self.assertEqual(sum(checks.values()), 12)
         self.assertFalse(checks["实际出口为二号"])
         self.assertFalse(all(bc.evaluate(dict(self.page, ip="", tz="", country=""), self.local, self.ip).values()))
+
+    def test_rate_limit_only_verifies_ip(self):
+        page = dict(self.page, country="", tz="", source="trace", limited=2)
+        self.assertTrue(bc.valid(page))
+        checks = bc.evaluate(page, self.local, self.ip)
+        self.assertTrue(checks["实际出口为二号"])
+        self.assertFalse(checks["出口国家"] or checks["出口时区"])
+        self.assertIn("检测服务限流 2/2", bc.summary(page, self.local, self.ip))
 
     def test_missing_proxy(self):
         with patch.object(bc.sp, "run", side_effect=[CompletedProcess([], 0, "123"), CompletedProcess([], 1, "")]):

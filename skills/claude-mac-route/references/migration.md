@@ -10,6 +10,15 @@
 
 仓库内用 `./setup.command 操作`。只安装技能时，用 `python3 scripts/workstation.py 操作`。其中 doctor、install、verify、desktop 和 uninstall 属于 `scripts/route.py`。vps 属于 `scripts/vps.py`。
 
+## 旧客户端重装
+
+存在旧版时，向导先提供重装。仅升级脚本或诊断时不要执行卸载。使用独立的 Mac 终端，先保存并退出 Claude、CLI、Baga。不要由 Claude Code 会话卸载自身。仓库入口为 `./setup.command reinstall`，技能内是 `python3 scripts/reinstall.py`。默认只盘点。使用 --apply 确认重装，同时加 --reset-data 才重置规定的本地资料。取消确认不会执行卸载。
+
+1. 检查 /Applications 和当前用户 Applications 下的 Claude.app、原生 CLI、当前 Homebrew 与 npm 全局安装。仅支持默认用户目录，未知 CLI、活动进程、无法验证的安装包或异常软链接会停止。自定义路径、多个 npm 版本管理器和其他系统用户需另行核实。
+2. 先下载官方安装包，验证桌面程序与 CLI 的 Apple 代码签名、发行团队、标识符和 CLI 校验和。检测到独立分流时通过该入口下载。已知包管理器安装由原工具卸载，其余已识别的原生程序和版本目录移到本机恢复目录。确认无旧入口后，统一安装官方独立版到 /Applications/Claude.app 及 ~/.local/bin/claude。以后用独立版更新。参见 [Claude Code 安装和卸载说明](https://code.claude.com/docs/en/setup#uninstall-claude-code)。
+3. 重置资料会同卷移走 ~/.claude、用户级 ~/.claude.json 与常见备份、桌面工作区和登录状态、缓存、日志、HTTP 存储与偏好。恢复目录位于 ~/Library/Application Support/ClaudeReinstallBackup/ 下带时间的私有子目录。目录含隐私资料，不要上传。此操作没有抹除钥匙串、云端账号、项目里的 .claude、当前身份备份、独立代理、其他订阅或其他用户数据。若系统钥匙串仍可登录，需本人通过客户端的退出流程核对。该模式清理的是活动路径，保留恢复副本。
+4. 新程序安装验证失败会尝试把已移走的原生文件移回空缺原位。包管理器卸载的应用不在此回滚范围，需要原工具重新安装。恢复时先退出应用，按恢复目录内的编号与文件名核对，保留冲突文件。重装后重新检查 CLI 版本与启动器，核对订阅分流和当前 Baga 身份，再由本人登录。不要仅凭重装命令返回成功认定全部环境就绪。
+
 ## 1 · 新机准备
 
 1. 运行 inventory 对照六项应用。准备好 Git、Python 3.9+ 和日常订阅。YAML 解析使用 Ruby Psych。缺少 Ruby 时可以用 JSON 单节点订阅。使用长期保留的解释器。
@@ -36,7 +45,7 @@
 
 ## 3 · 分别接入客户端
 
-- **桌面入口**。运行 shortcuts 创建九个 .command。原版桌面目录保留。启动桌面版前先保存工作并 ⌘Q，菜单栏常驻也要退出。直接点 Dock 图标不保证带专用参数。
+- **桌面入口**。运行 shortcuts 创建十个 .command。原版桌面目录保留。启动桌面版前先保存工作并 ⌘Q，菜单栏常驻也要退出。直接点 Dock 图标不保证带专用参数。
 - **终端**。先执行 `~/.local/opt/claude-mac-route/claude --version`。需要使用裸命令时执行 terminal。确认后只追加一条带 ClaudeMacRoute 标记的 zsh 设置。打开全新终端运行 `whence -w claude` 和 `claude --version`。若已有同名函数或别名，工具会保留它，使用完整路径。启动前会核实两个出口，版本与帮助查询例外。
 - **CCBaga**。先运行 browser，由 A 打开 B。按当前版本的浏览器代理入口选择 HTTP，本机地址 127.0.0.1，端口使用向导输出，不填写账号密码。原代理先记录在自己的设备上。保存工作，从 A 正常退出并重新打开 B，不清空数据。若当前版本无代理入口，保留现有配置，单独记录未完成。打开「浏览器 → 环境核验 → 重新实测」。逐项读取出口、网页与本机时区、网页语言、本机首选语言、地区、平台、CPU、浏览器版本和两项定位结果。不同版本检测项目可能变化。不要只看总分，不把出口数据库的城市作为实际位置证明。普通检测站点与二号结果可能不同。
 - **Orca**。按[官方说明](https://orca.dev/docs/agents/claude-code)进入设置 → 智能体 → Claude → 命令，填入向导打印的绝对路径，不填参数栏。记录旧值，保留原打开方式、权限、模型、默认智能体和其他提供商。重新进入回读并新开本机会话。未登录时由本人完成官方登录。

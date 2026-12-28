@@ -11,8 +11,8 @@ import time
 import route as r
 
 APP = Path("/Applications/CCBaga-B.app")
-FIELDS = {"zone", "language", "permission", "os", "mac", "cpu", "version", "ip", "tz", "country"}
-HTML = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+FIELDS = {"zone", "language", "permission", "os", "mac", "cpu", "version", "ip", "tz", "country", "source", "limited"}
+HTML = r"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <title>当前浏览器出口复核</title>
 <style>body{max-width:40em;margin:11vh auto;padding:2em;font:17px/1.65 system-ui;color:#173646}
 h1{font-size:26px} #result{padding:1.2em;background:#edf4f7;border-radius:12px}</style>
@@ -27,14 +27,25 @@ h1{font-size:26px} #result{padding:1.2em;background:#edf4f7;border-radius:12px}<
  const data={zone:Intl.DateTimeFormat().resolvedOptions().timeZone, language:n.language,
   permission:await n.permissions.query({name:"geolocation"}).then(v=>v.state).catch(()=>"unknown"),
   mac:n.platform.toLowerCase().includes('mac'),os:info?.platformVersion||"",cpu:n.hardwareConcurrency,
-  version:info?.uaFullVersion||"",ip:"",tz:"",country:""};
+  version:info?.uaFullVersion||"",ip:"",tz:"",country:"",source:"",limited:0};
  for(const url of ['https://ipwho.is/','https://ipapi.co/json/']){
    try{
      const res=await fetch(url,{credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
+     if(res.status===429)data.limited++;
      if(!res.ok) continue;
      const v=await res.json();
      if(v.error||v.success===false||!v.ip||!v.country_code)continue;
-     data.ip=v.ip;data.country=v.country_code;data.tz=v.timezone?.id||v.timezone||"";break;
+     data.source="geo";data.ip=v.ip;data.country=v.country_code;data.tz=v.timezone?.id||v.timezone||"";break;
+   }catch{}
+ }
+ if(!data.ip){
+   try{
+     const res=await fetch("https://api.anthropic.com/cdn-cgi/trace",{credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
+     if(res.ok){
+       const lines=(await res.text()).split("\n");
+       data.ip=lines.find(x=>x.startsWith("ip="))?.slice(3).trim()||"";
+       data.source="trace";
+     }
    }catch{}
  }
  const ack=await fetch(location.pathname,{method:"POST",body:JSON.stringify(data)});
@@ -96,10 +107,10 @@ def evaluate(data, machine, expected):
 def valid(data):
     if not isinstance(data, dict) or set(data) != FIELDS:
         return False
-    if type(data["mac"]) is not bool or type(data["cpu"]) is not int:
+    if type(data["mac"]) is not bool or type(data["cpu"]) is not int or type(data["limited"]) is not int or data["limited"] not in (0, 1, 2):
         return False
     if not all(isinstance(data[k], str) and len(data[k]) < 96 and data[k].isascii()
-               and all(c.isprintable() for c in data[k]) for k in FIELDS - {"cpu", "mac"}):
+               and all(c.isprintable() for c in data[k]) for k in FIELDS - {"cpu", "mac", "limited"}):
         return False
     try:
         if data["ip"]:
@@ -125,7 +136,7 @@ class Sample(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'none'; connect-src 'self' https://ipwho.is https://ipapi.co; "
+        self.send_header("Content-Security-Policy", "default-src 'none'; connect-src 'self' https://ipwho.is https://ipapi.co https://api.anthropic.com; "
                          "script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body.encode())
@@ -154,8 +165,13 @@ class Sample(http.server.BaseHTTPRequestHandler):
 def summary(data, machine, expected):
     checks = evaluate(data, machine, expected)
     problems = "、".join(k for k, v in checks.items() if not v)
-    return [f"独立复核 {sum(list(checks.values())[:12])}/12",
-            "出口符合二号" if checks["实际出口为二号"] else "二号未确认",
+    extra = []
+    if data["limited"]:
+        extra.append(f"检测服务限流 {data['limited']}/2")
+    if data["source"] == "trace":
+        extra.append("Claude 域名实测仅核对 IP，不替代 Baga 的国家与时区")
+    return extra + [f"独立复核 {sum(list(checks.values())[:12])}/12",
+            "出口符合二号" if checks["实际出口为二号"] else ("实际 IP 不符" if data["ip"] else "未取得 IP"),
             "未通过或未知：" + problems if problems else "全部符合",
             "出口时区 " + (data["tz"] or "未知"), "网页时区 " + data["zone"]]
 

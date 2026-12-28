@@ -9,7 +9,7 @@ if [[ "${1:-}" == skill ]]; then
   mkdir -p "${dest:h}"
   mkdir "$dest" || { echo '技能目录已存在，未覆盖。'; exit 1; }
   mkdir "$dest"/{agents,references,scripts}
-  for rel in SKILL.md agents/openai.yaml references/mac.md references/migration.md scripts/route.py scripts/workstation.py scripts/browser_check.py scripts/location.swift scripts/diagnostics.py scripts/vps.py; do
+  for rel in SKILL.md agents/openai.yaml references/mac.md references/migration.md scripts/route.py scripts/reinstall.py scripts/workstation.py scripts/browser_check.py scripts/location.swift scripts/diagnostics.py scripts/vps.py; do
     cp "skills/claude-mac-route/$rel" "$dest/$rel"
   done
   echo "技能已安装到 $dest，开启新会话后可用。"
@@ -25,11 +25,13 @@ export PYTHONDONTWRITEBYTECODE=1
 scripts=skills/claude-mac-route/scripts
 if (( $# == 0 )); then set -- wizard; fi
 case "$1" in
+  reinstall) shift; "$exec_path" "$scripts/reinstall.py" "$@" ;;
   location-off) /usr/bin/swift "$scripts/location.swift" --off ;;
   location-status) /usr/bin/swift "$scripts/location.swift" --status ;;
   accept|wizard|inventory|apps|preferences|clash|matrix|shortcuts|terminal|browser|browser-check|network|rtc|simulate|test)
     "$exec_path" "$scripts/workstation.py" "$@" ;;
   --help|-h)
+    echo '重装：reinstall（盘点） reinstall --apply（卸载再装） --reset-data（另清本地资料）'
     echo '整机：location-off location-status wizard inventory apps preferences shortcuts terminal browser'
     echo '分流：install doctor verify desktop clash matrix uninstall'
     echo '诊断：browser-check（当前身份） accept（隔离验收） simulate test network rtc'

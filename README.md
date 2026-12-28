@@ -6,6 +6,18 @@
 
 在仓库目录执行 `./setup.command accept`。它会列出本机软件、时区和候选端口，用本机假上游、两个临时 mihomo 和 JavaScriptCore 实测分流与断线，不切换身份或改现有订阅。需要 Apple Command Line Tools 和 mihomo。缺少客户端将单列，不算作客户端已经就绪。**隔离测试通过不代表二号实际在线**，接入后另跑 verify 和 matrix。
 
+## 旧机先卸载再重装
+
+向导盘点后、配置网络前提供此步骤。先保存工作，退出 Claude Desktop、所有 Claude Code 会话与 CCBaga-A/B。可单独运行：
+
+```bash
+./setup.command reinstall                           # 仅盘点
+./setup.command reinstall --apply                   # 重装两个程序，保留用户数据
+./setup.command reinstall --apply --reset-data      # 重装并移走本地历史、设置和缓存
+```
+
+后两条二选一。完整重置需本人分别输入 `REINSTALL` 和 `RESET DATA`。先从官方源准备并验证安装包，再卸载旧程序，最后重新安装与验签。清理范围、恢复限制和登录残留见[迁移手册](skills/claude-mac-route/references/migration.md#旧客户端重装)。桌面重装入口默认请求完整重置，未确认不会执行。
+
 ## 复用已有二号
 
 准备新 Mac 上正在运行的日常 Clash 混合端口、二号预期公网 IPv4，以及二号单节点 HTTPS 订阅。也可以用新机本地已有的专属 SOCKS5 端口代替订阅。旧 Mac 的 127.0.0.1 不能直接填到另一台机器。
@@ -32,7 +44,7 @@ cd fuck-claude
 | Claude Desktop | 生成独立桌面启动器 | 先 ⌘Q 完全退出旧进程，再通过入口打开 |
 | Claude Code | 生成终端入口，可选择给 zsh 追加一行 | 新终端验证，保留现有函数和别名 |
 | Orca（可选） | 打印本机 Claude 专属命令 | 只更改 Claude 命令，保留其他智能体 |
-| 验收与恢复 | 生成九个桌面入口，分流、故障模拟、DNS、IPv6、WebRTC、卸载 | 分开验证客户端登录、真实使用与浏览器核验 |
+| 验收与恢复 | 生成十个桌面入口，分流、故障模拟、DNS、IPv6、WebRTC、卸载 | 分开验证客户端登录、真实使用与浏览器核验 |
 
 **只有一台空白 VPS？** 先看[独立服务器分支](skills/claude-mac-route/references/migration.md#新建独占-vps)。它不会随 Mac 安装自动执行。已有 GoldCage、Docker、旧 VPS 与住宅链式代理均保持原状，不迁移账号、浏览器身份、Cookie、历史或密钥。
 
@@ -44,7 +56,7 @@ cd fuck-claude
 
 ## 切换身份后必做
 
-每个 CCBaga 身份独立保存浏览器代理，空身份也一样。用 `./setup.command browser-check` 从当前 B 内部再次核对网页、系统和真实出口。运行时会在 B 打开一次性本机测试页，通过 ipwho.is 或 ipapi.co 检测当前出口。结果只在内存中处理。以旧机的美国英语、洛杉矶时区为目标，独立核对十二项，并额外验证真实 IP 为二号。仍须看原生实测页的身份联动与回传。15/15 只代表代理入口可用。
+每个 CCBaga 身份独立保存浏览器代理，空身份也一样。用 `./setup.command browser-check` 从当前 B 内部再次核对网页、系统和真实出口。运行时会在 B 打开一次性本机测试页，通过 ipwho.is 或 ipapi.co 检测当前出口。若两站不可用，仅用 Claude 域名的公开 trace 辅助核实浏览器 IP，不能据此判定出口时区通过。结果只在内存中处理。以旧机的美国英语、洛杉矶时区为目标，独立核对十二项，并额外验证真实 IP 为二号。仍须看原生实测页的身份联动与回传。15/15 只代表代理入口可用。
 
 定位总开关可用 `./setup.command location-status` 查询，确认要关闭整机定位时用 `./setup.command location-off`。已有辅助功能权限且能唯一识别开启状态的总开关时，尝试按一次。否则打开[系统定位设置](https://support.apple.com/guide/mac-help/mh35873/mac)等待手动操作。系统验证必须本人完成。会影响地图和「查找」，不会自动授予权限。
 
@@ -57,6 +69,7 @@ cd fuck-claude
 ├── 启动 CCBaga-A
 ├── 核验当前 Baga 身份
 ├── 关闭本机定位服务
+├── 卸载并重装 Claude 两个客户端
 ├── 复测分流与断网保护
 ├── 整机分流检查
 ├── 检测 DNS 和 IPv6
