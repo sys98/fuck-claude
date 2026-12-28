@@ -33,7 +33,8 @@ case "$1" in
   --help|-h)
     echo '重装：reinstall（盘点） reinstall --apply（卸载再装） --reset-data（另清本地资料）'
     echo '整机：location-off location-status wizard inventory apps preferences shortcuts terminal browser'
-    echo '分流：install doctor verify desktop clash matrix uninstall'
+    echo '仅重置第三方网关并保留 CLI：reinstall --apply --reset-gateway'
+    echo '分流：install doctor verify desktop desktop-check clash matrix uninstall'
     echo '诊断：browser-check（当前身份） accept（隔离验收） simulate test network rtc'
     echo '其他：skill（安装技能） vps（仅显示新机计划）'
     echo '查看独立出口参数请运行 ./setup.command install --help' ;;

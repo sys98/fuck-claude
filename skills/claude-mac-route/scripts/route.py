@@ -368,6 +368,67 @@ def environment(port):
     return env
 
 
+def desktop_pid():
+    result = sp.run(["/usr/bin/pgrep", "-u", str(os.getuid()), "-x", "Claude"],
+                    capture_output=True, text=True, timeout=5)
+    if result.returncode == 1:
+        return None
+    pid = result.stdout.strip()
+    require(result.returncode == 0 and pid.isdecimal(), "无法确定唯一的 Claude Desktop 主进程。")
+    return pid
+
+
+def desktop_check(state, wait=False):
+    """只核对主进程启动选项与已打开的资料路径，不读网关配置和会话。"""
+    deadline = time.monotonic() + (20 if wait else 0)
+    base = HOME / "Library/Application Support"
+    while True:
+        pid = desktop_pid()
+        if pid:
+            args = sp.check_output(["/bin/ps", "-ww", "-p", pid, "-o", "command="],
+                                   text=True, timeout=5)
+            proxies = [x for x in args.split() if x.startswith("--proxy-server=")]
+            require(args.startswith("/Applications/Claude.app/Contents/MacOS/Claude ")
+                    and proxies == [f"--proxy-server=http://{LOCAL}:{state['port']}"],
+                    "当前主进程未使用专用代理。保存工作后用 ⌘Q 退出，再从专用入口启动。")
+            files = sp.check_output(["/usr/sbin/lsof", "-nP", "-Fn", "-p", pid],
+                                    text=True, timeout=8).splitlines()
+            require(not any(x.startswith(f"n{base}/Claude-3p/") for x in files),
+                    "当前仍在使用第三方网关资料。请核对本地配置或组织策略。")
+            if any(x.startswith(f"n{base}/Claude/") for x in files):
+                require(ready(state), "专用端口的二号出口复测未通过。")
+                require(desktop_pid() == pid, "检测期间主进程已变化，请重测。")
+                print("标准 Claude 目录、主进程代理参数和二号出口已核对。登录界面与账号状态需另验。")
+                return
+        require(time.monotonic() < deadline, "未确认标准桌面进程及资料目录，请检查启动状态。")
+        time.sleep(.5)
+
+
+def check_running_clients(state):
+    """线路探测不能替代实际客户端的启动检查。"""
+    issues = []
+    if state.get("ccbaga"):
+        import browser_check
+        running = sp.run(["/usr/bin/pgrep", "-f",
+                          "^/Applications/CCBaga-B[.]app/Contents/MacOS/Chromium( |$)"], **QUIET)
+        if running.returncode == 1:
+            print("CCBaga-B 未运行，未验收。")
+        else:
+            try:
+                pid = browser_check.live(state["port"])
+                print("当前 CCBaga-B 进程", pid, "使用专用代理。实际 IP 和十二项请另做 browser-check。")
+            except RuntimeError as exc:
+                issues.append(str(exc))
+    if desktop_pid():
+        try:
+            desktop_check(state)
+        except RuntimeError as exc:
+            issues.append(str(exc))
+    else:
+        print("Claude Desktop 未运行，未验收。")
+    require(not issues, " ".join(issues))
+
+
 def watch(state):
     # 每分钟本地检查。唤醒、换网、异常或每隔一小时才重新联网。
     import hashlib
@@ -414,6 +475,7 @@ def main():
     source.add_argument("--subscription", action="store_true", help="本机隐藏输入单节点 HTTPS 订阅")
     source.add_argument("--upstream", type=int, help="已有的二号 SOCKS5 端口")
     for key, desc in [("doctor", "检查依赖"), ("verify", "复测分流"), ("desktop", "启动桌面版"),
+                      ("desktop-check", "核对运行中的标准桌面版和二号出口"),
                       ("uninstall", "删除本工具安装的服务和本地节点")]:
         actions.add_parser(key, help=desc)
     args = parser.parse_args(sys.argv[1:] or ["install"])
@@ -435,9 +497,13 @@ def main():
         print("专用 HTTP 代理", environment(state["port"])["HTTPS_PROXY"])
         for label in jobs(state):
             require(launchctl("print", GUI + "/" + label), f"{label} 未加载。")
-        require(verify(state), "部分出口不符或无响应，请检查端口、订阅和网络。")
+        passed = verify(state)
+        check_running_clients(state)
+        require(passed, "部分出口不符或无响应，请检查端口、订阅和网络。")
     elif args.action == "uninstall":
         uninstall()
+    elif args.action == "desktop-check":
+        desktop_check(load())
     elif args.action == "desktop":
         state = load()
         require(sp.run(["/usr/bin/pgrep", "-x", "Claude"], **QUIET).returncode == 1,
@@ -451,6 +517,7 @@ def main():
         sp.run(argv + ["--args", "--proxy-server=" + env["HTTPS_PROXY"],
                        "--proxy-bypass-list=localhost;127.0.0.1;[::1]", "--disable-quic",
                        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"], check=True)
+        desktop_check(state, wait=True)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,8 @@ NATIVE = HOME / ".local/share/claude"
 BASE = "https://downloads.claude.ai/"
 PKG = "@anthropic-ai/claude-code"
 TAGS = ("claude", "claude-code", "claude-code@latest")
+GATEWAY = tuple(f"Library/{folder}/Claude-3p" for folder in
+                ("Application Support", "Logs", "Caches", "HTTPStorages", "WebKit"))
 DATA = (".claude", ".claude.json", ".claude.json.backup", ".config/claude",
         ".cache/claude", ".local/state/claude", "Library/Application Support/Claude",
         "Library/Caches/claude-cli-nodejs", "Library/Logs/Claude",
@@ -31,7 +33,7 @@ DATA = (".claude", ".claude.json", ".claude.json.backup", ".config/claude",
         "Library/Preferences/com.anthropic.claudefordesktop.plist",
         "Library/Saved Application State/com.anthropic.claudefordesktop.savedState",
         "Library/WebKit/com.anthropic.claudefordesktop",
-        "Library/Application Support/com.anthropic.claudefordesktop")
+        "Library/Application Support/com.anthropic.claudefordesktop") + GATEWAY
 
 
 def data_paths():
@@ -68,6 +70,8 @@ def inspect():
     print("桌面版", len(desktop), "处；CLI 入口", len(bins), "处；原生版本目录", NATIVE.is_dir())
     print("Homebrew", ", ".join(installed) or "未检出", "· npm 全局安装", bool(package))
     print("可选重置的本地数据项", sum(os.path.lexists(p) for p in data_paths()))
+    if any(os.path.lexists(HOME / name) for name in GATEWAY):
+        print("存在 Claude-3p 本地资料。仅恢复官方登录可用 --apply --reset-gateway。")
     unknown = []
     for p in bins:
         resolved = p.resolve()
@@ -154,6 +158,47 @@ def restore(moved):
             saved.rename(original)
 
 
+def private_backup(paths, suffix=""):
+    base = HOME / "Library/Application Support/ClaudeReinstallBackup"
+    r.require(base.resolve() == base and not base.is_symlink(), "恢复目录不安全。")
+    base.mkdir(exist_ok=True, mode=0o700)
+    r.require(base.stat().st_uid == os.getuid() and not base.stat().st_mode & 0o022,
+              "恢复目录所有者或权限异常。")
+    r.require(all(p.lstat().st_dev == base.stat().st_dev for p in paths if os.path.lexists(p)),
+              "恢复路径跨卷，不复制身份或凭据。")
+    backup = base / (datetime.now().strftime("%Y%m%d-%H%M%S") + suffix)
+    backup.mkdir(mode=0o700)
+    print("本机恢复目录", backup)
+    # 编号保持原路径顺序，区分多个同名 Claude-3p 目录。
+    for i, p in enumerate(paths):
+        if os.path.lexists(p):
+            print(f"{i:02d}-{p.name}", "←", p)
+    return backup
+
+
+def reset_gateway():
+    paths = [HOME / name for name in GATEWAY]
+    present = [p for p in paths if os.path.lexists(p)]
+    if not present:
+        print("没有 Claude-3p 本地资料。如仍显示网关，请检查组织策略。")
+        return
+    for p in present:
+        r.require(p.resolve() == p and not p.is_symlink() and p.is_dir()
+                  and p.stat().st_uid == os.getuid() and os.access(p.parent, os.W_OK),
+                  "第三方目录重定向、类型或权限异常，未移动。")
+    backup = private_backup(paths, "-gateway")
+    r.require(not desktop_active(), "请先保存工作并完全退出 Claude Desktop。")
+    moved = move_out(paths, backup)
+    r.require(len(moved) == len(present) and not any(os.path.lexists(p) for p in paths),
+              "资料发生变化，请核对恢复目录和运行进程。")
+    print("已移走本地第三方资料。请通过专用入口启动，再执行 desktop-check 并查看登录页。")
+
+
+def desktop_active():
+    names = sp.check_output(["/bin/ps", "-axo", "comm="], text=True).splitlines()
+    return any("/Claude.app/Contents/" in n or Path(n.strip()).name == "Claude" for n in names)
+
+
 def apply(plan, clean, staged):
     installed, package, desktop, unknown = plan
     app, binary, version = staged
@@ -179,14 +224,7 @@ def apply(plan, clean, staged):
               and LINK.parent.resolve() == LINK.parent and NATIVE.parent.resolve() == NATIVE.parent,
               "原生 CLI 安装位置经过重定向，请单独确认。")
     r.require(os.access(APP.parent, os.W_OK), "应用程序目录不可写。")
-    base = HOME / "Library/Application Support/ClaudeReinstallBackup"
-    r.require(base.resolve() == base and not base.is_symlink(), "恢复目录不安全。")
-    base.mkdir(exist_ok=True, mode=0o700)
-    backup = base / datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup.mkdir(mode=0o700)
-    print("本机恢复目录", backup)
-    r.require(all(p.lstat().st_dev == backup.stat().st_dev for p in paths if os.path.lexists(p)),
-              "恢复路径跨卷，不复制身份或凭据。")
+    backup = private_backup(paths)
     r.require(app.stat().st_dev == APP.parent.stat().st_dev, "安装目录跨卷，请手动安装。")
     if installed:
         sp.run([shutil.which("brew"), "uninstall", "--cask", *installed], check=True,
@@ -226,10 +264,24 @@ def apply(plan, clean, staged):
 
 def main():
     parser = argparse.ArgumentParser(description="Claude Desktop 与 Code 重装，默认仅盘点")
-    parser.add_argument("--apply", action="store_true", help="先卸载再重装，须交互确认")
-    parser.add_argument("--reset-data", action="store_true", help="另移走本机数据至私有恢复目录")
+    parser.add_argument("--apply", action="store_true", help="执行所选操作，须交互确认")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reset-data", action="store_true", help="重装并移走本机数据，含 Claude-3p")
+    mode.add_argument("--reset-gateway", action="store_true", help="只移走 Claude-3p，不卸载客户端")
     args = parser.parse_args()
     os.umask(0o077)
+    if args.reset_gateway:
+        print("第三方资料目录数量", sum(os.path.lexists(HOME / n) for n in GATEWAY))
+        if not args.apply:
+            print("仅预览。")
+            return
+        r.require(platform.system() == "Darwin" and os.getuid() != 0 and sys.stdin.isatty(),
+                  "请本人在 Mac 终端运行，不用 sudo。")
+        r.require(not desktop_active(), "请先完全退出 Claude Desktop。")
+        print("将移走 Claude-3p 本地配置、对话、工作区及日志，保留私有恢复副本。")
+        r.require(input("确认请输入 RESET GATEWAY > ") == "RESET GATEWAY", "未执行。")
+        reset_gateway()
+        return
     plan = inspect()
     if not args.apply:
         print("仅预览。未卸载、安装或触碰数据。")
@@ -241,7 +293,7 @@ def main():
     print("将移除上述程序并改为官方独立版本。包管理器卸载的程序需通过原包管理器恢复。")
     r.require(input("确认先卸载再重装，请输入 REINSTALL > ") == "REINSTALL", "未执行。")
     if args.reset_data:
-        print("会移走本地登录状态、历史、工作区、插件、设置和缓存，需重新登录。不会清空钥匙串或云端。")
+        print("会移走本地登录状态、历史、工作区、插件、设置和缓存，含 Claude-3p 第三方资料。钥匙串和云端保留。")
         r.require(input("另确认移走本地资料，请输入 RESET DATA > ") == "RESET DATA", "未执行。")
     with tempfile.TemporaryDirectory(dir=HOME) as tmp:
         staged = stage(Path(tmp))

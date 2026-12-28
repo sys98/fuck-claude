@@ -10,13 +10,22 @@
 
 仓库内用 `./setup.command 操作`。只安装技能时，用 `python3 scripts/workstation.py 操作`。其中 doctor、install、verify、desktop 和 uninstall 属于 `scripts/route.py`。vps 属于 `scripts/vps.py`。
 
+## 单独恢复官方登录
+
+Claude Desktop 提示 custom gateway 时，先核对是否有意使用第三方服务。[第三方推理配置](https://claude.com/docs/third-party/claude-desktop/in-app-configuration)和二号网络代理是独立设置。前者决定使用哪个模型服务，后者决定请求从哪里发出。
+
+1. 执行 `python3 scripts/reinstall.py --reset-gateway` 仅统计第三方目录。存在目录不代表当前启用。运行中用 `python3 scripts/route.py desktop-check` 检查主进程。只有明确要清理第三方数据时才继续。
+2. 保存工作并用 ⌘Q 退出 Claude Desktop。执行 `python3 scripts/reinstall.py --apply --reset-gateway`，确认 `RESET GATEWAY`。仅将当前用户 ~/Library 下 Application Support、Logs、Caches、HTTPStorages 和 WebKit 中名为 Claude-3p 的目录按此顺序编号，同卷移到 ClaudeReinstallBackup 的私有子目录。包括第三方历史与网关配置，不读取 configLibrary 内容。无需重装或清理标准 Claude、CLI、Baga。
+3. 二号已配置时，从专用入口或 `python3 scripts/route.py desktop` 启动。它会检查标准资料目录、主进程代理参数和二号出口。重启后重新运行 desktop-check。专用启动参数仅适用于该进程，直接从 Dock 打开可能缺失。若进程未带代理，先正常退出再用专用入口启动。不要用机器全局代理替代。
+4. 单独核实标准登录界面或已有官方会话。如果仍提示网关，检查是否有组织下发策略，保留策略并交由管理员确认。没有界面证据时只报告运行状态。恢复旧资料前先退出应用，按编号和原路径移回，遇到新文件不要覆盖。
+
 ## 旧客户端重装
 
 存在旧版时，向导先提供重装。仅升级脚本或诊断时不要执行卸载。使用独立的 Mac 终端，先保存并退出 Claude、CLI、Baga。不要由 Claude Code 会话卸载自身。仓库入口为 `./setup.command reinstall`，技能内是 `python3 scripts/reinstall.py`。默认只盘点。使用 --apply 确认重装，同时加 --reset-data 才重置规定的本地资料。取消确认不会执行卸载。
 
 1. 检查 /Applications 和当前用户 Applications 下的 Claude.app、原生 CLI、当前 Homebrew 与 npm 全局安装。仅支持默认用户目录，未知 CLI、活动进程、无法验证的安装包或异常软链接会停止。自定义路径、多个 npm 版本管理器和其他系统用户需另行核实。
 2. 先下载官方安装包，验证桌面程序与 CLI 的 Apple 代码签名、发行团队、标识符和 CLI 校验和。检测到独立分流时通过该入口下载。已知包管理器安装由原工具卸载，其余已识别的原生程序和版本目录移到本机恢复目录。确认无旧入口后，统一安装官方独立版到 /Applications/Claude.app 及 ~/.local/bin/claude。以后用独立版更新。参见 [Claude Code 安装和卸载说明](https://code.claude.com/docs/en/setup#uninstall-claude-code)。
-3. 重置资料会同卷移走 ~/.claude、用户级 ~/.claude.json 与常见备份、桌面工作区和登录状态、缓存、日志、HTTP 存储与偏好。恢复目录位于 ~/Library/Application Support/ClaudeReinstallBackup/ 下带时间的私有子目录。目录含隐私资料，不要上传。此操作没有抹除钥匙串、云端账号、项目里的 .claude、当前身份备份、独立代理、其他订阅或其他用户数据。若系统钥匙串仍可登录，需本人通过客户端的退出流程核对。该模式清理的是活动路径，保留恢复副本。
+3. 重置资料会同卷移走 ~/.claude、用户级 ~/.claude.json 与常见备份、标准桌面和 Claude-3p 的本地工作区与登录状态、缓存、日志、HTTP 存储与偏好。恢复目录位于 ~/Library/Application Support/ClaudeReinstallBackup/ 下带时间的私有子目录。目录含隐私资料，不要上传。此操作没有抹除钥匙串、云端账号、项目里的 .claude、当前身份备份、独立代理、其他订阅或其他用户数据。若系统钥匙串仍可登录，需本人通过客户端的退出流程核对。该模式清理的是活动路径，保留恢复副本。
 4. 新程序安装验证失败会尝试把已移走的原生文件移回空缺原位。包管理器卸载的应用不在此回滚范围，需要原工具重新安装。恢复时先退出应用，按恢复目录内的编号与文件名核对，保留冲突文件。重装后重新检查 CLI 版本与启动器，核对订阅分流和当前 Baga 身份，再由本人登录。不要仅凭重装命令返回成功认定全部环境就绪。
 
 ## 1 · 新机准备
@@ -60,7 +69,7 @@
 
 | 项目 | 可复查的结果 |
 | --- | --- |
-| install / verify | 两项登录服务加载，专用 HTTP 和 SOCKS5 与普通域名对照 15/15 |
+| install / verify | 两项登录服务加载，专用 HTTP 和 SOCKS5 与普通域名对照 15/15。verify 另查正在运行的桌面版，并在启用检测例外时核对当前 B 的代理，客户端未启动会单独注明。 |
 | matrix | 目标订阅启用扩展后 18/18，核对原 Clash 的真实处理结果；仅应用级安装不要求原 Clash 中的 Claude 走二号 |
 | simulate / test | 两个假上游拒绝时无跨组回退，测试带和不带两个例外。test 另跑真实 15 项 |
 | network | 系统 IPv6 路由与上游实际返回分开记录。快照模式需另用 install --check-only --network 对照二号 |

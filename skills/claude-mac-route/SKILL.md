@@ -1,11 +1,13 @@
 ---
 name: claude-mac-route
-description: 在新 Mac 上迁移或维护整套 Claude 工作环境，包括二号 VPS 与 HTTPS 订阅、指定 Clash 订阅分流、Mac 区域和隐私偏好、CCBaga-A/B、Claude Desktop、Claude Code、可选 Orca、断网保护及网络验收。可单独诊断、复测、升级或卸载。
+description: 迁移或维护 Mac 上的 Claude 工作环境，处理 Claude Desktop 自定义网关残留、恢复官方登录、重启后代理失效、二号 VPS、指定 Clash 订阅分流、Mac 系统偏好、CCBaga-A/B、Claude Code、Orca 和网络验收。
 ---
 
 # Mac 工作环境迁移
 
 以本技能目录为工作目录。先看[迁移步骤与验收](references/migration.md)，单项网络问题再看[本机保护说明](references/mac.md)。本技能自带脚本，安装后不依赖仓库。按用户范围执行，咨询或只读诊断时只核对现状。
+
+遇到 custom gateway 或要求恢复官方登录时，先走[单独恢复官方登录](references/migration.md#单独恢复官方登录)。用 `python3 scripts/reinstall.py --reset-gateway` 盘点，明确授权后才移走第三方本地资料。不要读配置库、清空钥匙串或覆盖组织策略。重启、更新或从 Dock 打开后，执行 `python3 scripts/route.py desktop-check`。区分运行目录、进程代理、二号出口、登录页面和用户实际登录，单独报告未核实的项目。
 
 1. 执行 `python3 scripts/workstation.py inventory`。仅验收技能或目标机尚未接入二号时，执行 `python3 scripts/workstation.py accept`，区分隔离通过、软件缺失和真实线路未接入。记录应用、语言、地区、时区、后台服务及候选端口。旧版 ClaudeRouteGuard 仍在运行时保留，不占它的端口。优先复用已有二号。空白 VPS 是单独的生产部署分支，用户明确授权目标、端口、证书披露和服务变更后才能进行。
 2. 如果发现旧 Claude，先用 `python3 scripts/reinstall.py` 盘点。完整重装是独立步骤，先让用户保存工作并正常退出 Claude、CLI 和 Baga，明确授权才执行 `python3 scripts/reinstall.py --apply`。完整本地重置再加 `--reset-data`，必须由本人确认，不能在正在被卸载的 CLI 里运行。下载验签完成后先卸载两个旧客户端，再装桌面版和 CLI，复测签名、版本、代理入口与登录。不要主动清除钥匙串、项目或其他客户端。

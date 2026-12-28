@@ -44,6 +44,34 @@ def upstream():
 
 
 class Checks(unittest.TestCase):
+    def test_running_browser_without_proxy_blocks_verification(self):
+        with patch.object(r, "desktop_pid", return_value=None), \
+                patch.object(r.sp, "run", return_value=subprocess.CompletedProcess([], 0)), \
+                patch("browser_check.live", side_effect=RuntimeError("代理缺失")) as live:
+            with self.assertRaisesRegex(RuntimeError, "代理缺失"):
+                r.check_running_clients({"port": 17892, "ccbaga": True})
+            r.check_running_clients({"port": 17892, "ccbaga": False})
+            live.assert_called_once_with(17892)
+
+    def test_desktop_runtime(self):
+        state = {"port": 17892}
+        app = "/Applications/Claude.app/Contents/MacOS/Claude"
+        proxy = "--proxy-server=http://127.0.0.1:17892"
+        base = f"n{r.HOME}/Library/Application Support/"
+        normal, third = base + "Claude/file", base + "Claude-3p/file"
+        with patch.object(r, "desktop_pid", return_value="89"), patch.object(r, "ready", return_value=True), \
+                patch.object(r.sp, "check_output") as queries:
+            queries.side_effect = [f"{app} {proxy}", normal]
+            r.desktop_check(state)
+            for flag, handles in [("", normal), (proxy+"0", normal), (proxy, third),
+                                  (proxy, normal+"\n"+third), (proxy, ""), (proxy+" "+proxy, normal)]:
+                queries.side_effect = [f"{app} {flag}", handles]
+                with self.assertRaises(RuntimeError):
+                    r.desktop_check(state)
+            queries.side_effect = [f"{app} {proxy}", normal]
+            with patch.object(r, "ready", return_value=False), self.assertRaises(RuntimeError):
+                r.desktop_check(state)
+
     def test_real_mihomo(self):
         with upstream() as us, upstream() as daily:
             for diagnostics in (False, True):

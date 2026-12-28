@@ -6,6 +6,10 @@
 
 在仓库目录执行 `./setup.command accept`。它会列出本机软件、时区和候选端口，用本机假上游、两个临时 mihomo 和 JavaScriptCore 实测分流与断线，不切换身份或改现有订阅。需要 Apple Command Line Tools 和 mihomo。缺少客户端将单列，不算作客户端已经就绪。**隔离测试通过不代表二号实际在线**，接入后另跑 verify 和 matrix。
 
+## 桌面版提示 custom gateway
+
+想恢复官方登录时可[单独移走 Claude-3p 资料](skills/claude-mac-route/references/migration.md#单独恢复官方登录)。先执行 `./setup.command reinstall --reset-gateway` 盘点。确认要同时移走第三方本地对话和设置后，用 ⌘Q 退出 Claude Desktop，再执行 `./setup.command reinstall --apply --reset-gateway`。保留 CLI 和标准资料。二号已配置时用 `./setup.command desktop` 启动，重启后用 `./setup.command desktop-check` 核对实际进程。登录状态另行确认。
+
 ## 旧机先卸载再重装
 
 向导盘点后、配置网络前提供此步骤。先保存工作，退出 Claude Desktop、所有 Claude Code 会话与 CCBaga-A/B。可单独运行：

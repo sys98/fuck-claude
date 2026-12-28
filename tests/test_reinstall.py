@@ -39,7 +39,11 @@ class ReinstallTests(TestCase):
 
     def test_clean(self):
         with self.fixture() as (h, plan, files), patch.object(ri.sp, "check_output", return_value="2.0.0"):
+            third = h / "Library/Application Support/Claude-3p/configLibrary"
+            third.mkdir(parents=True)
             ri.apply(plan, True, files)
+            self.assertFalse(third.exists())
+            self.assertEqual(len(list(h.glob("Library/Application Support/ClaudeReinstallBackup/*/*/configLibrary"))), 1)
             self.assertEqual(ri.LINK.resolve().name, "2.0.0")
             self.assertFalse((ri.APP / "old").exists())
             self.assertFalse((h / ".claude").exists())
@@ -47,8 +51,40 @@ class ReinstallTests(TestCase):
 
     def test_keep_user_data(self):
         with self.fixture() as (h, plan, files), patch.object(ri.sp, "check_output", return_value="2.0.0"):
+            third = h / "Library/Application Support/Claude-3p"
+            third.mkdir()
             ri.apply(plan, False, files)
+            self.assertTrue(third.is_dir())
             self.assertTrue((h / ".claude/local").exists())
+
+    def test_gateway_only(self):
+        with self.fixture() as (h, _, _), patch.object(ri, "desktop_active", return_value=False):
+            base = h / "Library/Application Support"
+            (base / "Claude").mkdir()
+            dirs = [base / "Claude-3p", h / "Library/Logs/Claude-3p"]
+            for p in dirs:
+                p.mkdir(parents=True)
+            before = {p.stat().st_ino for p in dirs}
+            ri.reset_gateway()
+            ri.reset_gateway()
+            self.assertTrue(all(not p.exists() for p in dirs))
+            saved = list((base / "ClaudeReinstallBackup").glob("*-gateway/*"))
+            self.assertEqual({p.stat().st_ino for p in saved}, before)
+            self.assertEqual(saved[0].parent.stat().st_mode & 0o777, 0o700)
+            self.assertTrue((base / "Claude").is_dir() and (h / ".claude/local").exists())
+            self.assertTrue(ri.APP.exists() and ri.LINK.exists())
+
+    def test_gateway_refuses_redirect_and_active_process(self):
+        with self.fixture() as (h, _, _):
+            p = h / ri.GATEWAY[0]
+            p.symlink_to(h / ".claude")
+            with self.assertRaises(RuntimeError):
+                ri.reset_gateway()
+            p.unlink()
+            p.mkdir()
+            with patch.object(ri, "desktop_active", return_value=True), self.assertRaises(RuntimeError):
+                ri.reset_gateway()
+            self.assertTrue(p.is_dir())
 
     def test_failed_install_restores(self):
         with self.fixture() as (h, plan, files), patch.object(ri.sp, "check_output", return_value="broken"):
