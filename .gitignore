@@ -10,3 +10,4 @@
 !tests/test_*.py
 **/__pycache__/
 .env*
+!skills/claude-mac-route/scripts/location.swift

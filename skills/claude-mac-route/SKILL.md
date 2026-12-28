@@ -12,5 +12,6 @@ description: 在新 Mac 上迁移或维护整套 Claude 工作环境，包括二
 3. 确认日常混合端口、二号固定 IPv4 和接入方式。使用 `python3 scripts/route.py install`，已有本地上游可传 `--daily <日常端口> --upstream <二号端口> --expected <公网IPv4>`。仅预检加 `--check-only`。检测域名得到授权才加 `--ccbaga`，联网诊断可加 `--network`。由用户在本地交互终端的隐藏提示输入订阅。不要读取凭据文件、订阅缓存、既有节点配置、会话记录或私钥，不记录或转述链接。
 4. 需要日常订阅分流时运行 `python3 scripts/workstation.py clash`，只在用户指定订阅合并。原脚本非空时保留其 main，复核名称、规则顺序和恢复方式，按适用权限重新加载。不要改其他订阅、默认策略组或全局模式。
 5. 分别配置所选客户端。用 shortcuts 创建入口，terminal 接入新终端，browser 展示 CCBaga-B 代理并从 A 打开，`python3 scripts/route.py desktop` 启动桌面版。保存工作后再重启单个应用。Orca 是可选客户端，只修改本机 Claude 命令为安装器输出的绝对路径，重开设置回读。保留其他参数、权限、模型与智能体。原启动器有自定义逻辑时先确认。
-6. 执行 workstation.py 的 test，目标订阅生效后执行 matrix。按需运行 network、rtc，在实际 B 中核验。记录特殊域名、普通域名、DNS、IPv6、WebRTC、本机与网页偏好、应用入口、登录和业务状态。不要以模型列表、地区、端口监听或代理通过推断账号可用。不得代发未经授权的聊天或付费请求。
-7. 分开报告每项的通过、待操作、未实测、失败或用户跳过，并给出桌面位置、启动方式和恢复步骤。卸载时先恢复目标订阅、Shell、浏览器及可选 Orca 入口，再运行 `python3 scripts/route.py uninstall`。不删除其他环境。
+6. 进入每个目标 CCBaga 身份（包括空身份）后分别执行 `python3 scripts/workstation.py browser-check`。只按授权配置当前身份。切换后必须重新验收，不能凭上次身份的参数、15/15 或 WebRTC 结果宣告完成。需独立核对十二项、二号 IP 和原生页重新实测的联动回传。无原生页证据时标记未核实。定位服务先用 `/usr/bin/swift scripts/location.swift --status`，获此设备明确授权后才可用 `--off`，保留系统验证。
+7. 执行 workstation.py 的 test，目标订阅生效后执行 matrix。按需运行 network、rtc，在实际 B 中核验。记录特殊域名、普通域名、DNS、IPv6、WebRTC、本机与网页偏好、应用入口、登录和业务状态。不要以模型列表、地区、端口监听或代理通过推断账号可用。不得代发未经授权的聊天或付费请求。
+8. 分开报告每项的通过、待操作、未实测、失败或用户跳过，并给出桌面位置、启动方式和恢复步骤。卸载时先恢复目标订阅、Shell、浏览器及可选 Orca 入口，再运行 `python3 scripts/route.py uninstall`。不删除其他环境。

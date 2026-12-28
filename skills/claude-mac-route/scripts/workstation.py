@@ -249,6 +249,8 @@ def shortcut_data(state):
              "启动 Claude Desktop": [state["python"], str(r.ROOT / "route.py"), "desktop"],
              "启动 CCBaga-A": prefix + ["browser"],
              "复测分流与断网保护": prefix + ["test"],
+             "关闭本机定位服务": ["/usr/bin/swift", str(r.ROOT / "location.swift"), "--off"],
+             "核验当前 Baga 身份": prefix + ["browser-check"],
              "检测 DNS 和 IPv6": prefix + ["network"],
              "检测 WebRTC": prefix + ["rtc"],
              "整机分流检查": prefix + ["matrix"]}
@@ -283,7 +285,7 @@ def browser():
     r.require(r.ready(state), "保护入口未就绪。")
     r.require(available("CCBaga-A") and available("CCBaga-B"), "需要同时安装 A、B。")
     print("由 A 启动 B。记录原代理，在 B 的代理设置选 HTTP，然后填写", r.LOCAL, state["port"])
-    print("保存工作后通过 A 正常退出并重开 B，在浏览器环境核验里点重新实测。")
+    print("每个身份（包括空身份）独立保存代理。切换后须核对当前身份，保存工作后通过 A 正常重启 B，再重新实测。")
     if not state.get("ccbaga"):
         print("当前没有启用两个检测域名例外，出口检测网站会走日常线路。")
     sp.run(["/usr/bin/open", "-a", "/Applications/CCBaga-A.app"], check=True)
@@ -316,6 +318,8 @@ def wizard():
         apps()
     if yes("逐项核对时区、语言、地区和定位？"):
         preferences()
+    if yes("关闭整台 Mac 的定位服务？会影响地图和「查找」"):
+        sp.run(["/usr/bin/swift", str(SCRIPTS / "location.swift"), "--off"], check=True)
     if not r.ROOT.exists():
         if not yes("确保日常订阅已运行。现在配置独立出口和两个登录服务？"):
             print("可以稍后重新运行向导。")
@@ -336,18 +340,27 @@ def wizard():
     print("终端入口", r.ENTRY)
     if available("Claude Code") and yes("需要给新开 zsh 终端配置 claude 命令？"):
         terminal(state)
-    if yes("打开 CCBaga-A 并显示 B 的代理接入步骤？"):
+    verify_browser = yes("接入 CCBaga-A/B 并验收当前身份？")
+    if verify_browser:
         browser()
+        input("在当前身份保存代理并正常重启 B，待核验页打开后按回车。")
+        check_browser()
     print("桌面版请用专用启动器。Orca 可选，设置 → 智能体 → Claude → 命令填", r.ENTRY)
     print("保留模型、权限和其他智能体。重开设置确认路径，新建会话后自行登录。")
     if yes("现在运行分流和本机断线模拟？"):
         tests()
 
 
+def check_browser():
+    import browser_check
+    browser_check.run()
+
+
 def tests():
     import diagnostics
     diagnostics.simulate()
     r.require(r.verify(r.load()), "分流未通过。")
+    print("上述只验证代理入口。使用 CCBaga 时请另跑 browser-check，并检查原生实测页。")
 
 
 def main():
@@ -356,6 +369,7 @@ def main():
                    clash=clash, matrix=matrix, shortcuts=lambda: shortcuts(r.load()),
                    terminal=lambda: terminal(r.load()), browser=browser, network=diagnostics.network, rtc=diagnostics.rtc,
                    simulate=diagnostics.simulate, test=tests)
+    actions["browser-check"] = check_browser
     parser = argparse.ArgumentParser(description="Mac 整机向导与独立诊断")
     parser.add_argument("action", choices=actions)
     args = parser.parse_args()

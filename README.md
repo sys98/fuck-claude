@@ -32,7 +32,7 @@ cd fuck-claude
 | Claude Desktop | 生成独立桌面启动器 | 先 ⌘Q 完全退出旧进程，再通过入口打开 |
 | Claude Code | 生成终端入口，可选择给 zsh 追加一行 | 新终端验证，保留现有函数和别名 |
 | Orca（可选） | 打印本机 Claude 专属命令 | 只更改 Claude 命令，保留其他智能体 |
-| 验收与恢复 | 生成七个桌面入口，分流、故障模拟、DNS、IPv6、WebRTC、卸载 | 分开验证客户端登录、真实使用与浏览器核验 |
+| 验收与恢复 | 生成九个桌面入口，分流、故障模拟、DNS、IPv6、WebRTC、卸载 | 分开验证客户端登录、真实使用与浏览器核验 |
 
 **只有一台空白 VPS？** 先看[独立服务器分支](skills/claude-mac-route/references/migration.md#新建独占-vps)。它不会随 Mac 安装自动执行。已有 GoldCage、Docker、旧 VPS 与住宅链式代理均保持原状，不迁移账号、浏览器身份、Cookie、历史或密钥。
 
@@ -42,6 +42,12 @@ cd fuck-claude
 
 > 用 $claude-mac-route 迁移整台 Mac 的 Claude 环境。复用我已有的二号，先盘点系统、客户端和日常网络，逐项完成本机分流、CCBaga、桌面版、终端和可选 Orca，保留其他订阅。敏感信息我在本机输入。最后按验收清单列出通过、跳过和待实测项。
 
+## 切换身份后必做
+
+每个 CCBaga 身份独立保存浏览器代理，空身份也一样。用 `./setup.command browser-check` 从当前 B 内部再次核对网页、系统和真实出口。运行时会在 B 打开一次性本机测试页，通过 ipwho.is 或 ipapi.co 检测当前出口。结果只在内存中处理。以旧机的美国英语、洛杉矶时区为目标，独立核对十二项，并额外验证真实 IP 为二号。仍须看原生实测页的身份联动与回传。15/15 只代表代理入口可用。
+
+定位总开关可用 `./setup.command location-status` 查询，确认要关闭整机定位时用 `./setup.command location-off`。已有辅助功能权限且能唯一识别开启状态的总开关时，尝试按一次。否则打开[系统定位设置](https://support.apple.com/guide/mac-help/mh35873/mac)等待手动操作。系统验证必须本人完成。会影响地图和「查找」，不会自动授予权限。
+
 ## 日常入口
 
 ```text
@@ -49,6 +55,8 @@ cd fuck-claude
 ├── 启动 Claude Desktop
 ├── 启动 Claude Code
 ├── 启动 CCBaga-A
+├── 核验当前 Baga 身份
+├── 关闭本机定位服务
 ├── 复测分流与断网保护
 ├── 整机分流检查
 ├── 检测 DNS 和 IPv6
