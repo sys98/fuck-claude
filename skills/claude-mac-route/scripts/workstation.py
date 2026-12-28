@@ -44,6 +44,13 @@ def check_mac():
     print("Mac 环境核对 ·", platform.machine(), platform.mac_ver()[0])
     for app in APPS:
         print("✓" if available(app) else "· 未找到", app)
+    for app in ("CCBaga-A", "CCBaga-B"):
+        if available(app):
+            bundle = Path("/Applications") / (app + ".app")
+            with (bundle / "Contents/Info.plist").open("rb") as f:
+                print(app, r.plistlib.load(f).get("CFBundleShortVersionString", "版本未知"))
+    if (r.HOME / "Library/Application Support/Claude/Cache").is_symlink():
+        print("发现桌面版缓存软链接。若 CCBaga 提示路径含链接，请核对保留策略，勿强删。")
     print("时区", str(Path("/etc/localtime").resolve()).split("/zoneinfo/")[-1])
     for label, key in [("地区", "AppleLocale"), ("语言顺序", "AppleLanguages")]:
         cmd = sp.run(["/usr/bin/defaults", "read", "-g", key], capture_output=True, text=True)
@@ -133,6 +140,75 @@ function claudeRoute(config, profileName) {
 }
 function main(config, profileName) { return claudeRoute(config, profileName); }
 """ % (json.dumps(profile), json.dumps(node), json.dumps(rules))
+
+
+def extension_trial(port):
+    """仅执行本仓库生成的测试代码，不读取用户订阅。"""
+    engine = "/usr/bin/swift"
+    r.require(os.path.isfile(engine) and sp.run(
+        ["/usr/bin/xcrun", "--find", "swift"], **r.QUIET).returncode == 0,
+        "扩展验收需要 Apple Command Line Tools。")
+    swift = """
+import Foundation
+import JavaScriptCore
+let ctx = JSContext()!
+let code = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)!
+let value = ctx.evaluateScript(code)
+guard ctx.exception == nil, let result = value?.toString() else {exit(1)}
+print(result)
+"""
+    code = extension({"port": port, "ccbaga": True}, '测试"订阅') + """
+(() => {
+  const profile = '测试"订阅';
+  const orig = {proxies:[{name:"First",type:"socks5",server:"127.0.0.1",port:1}],
+    rules:["MATCH,First"],"proxy-groups":[],dns:{enable:false}};
+  const before = JSON.stringify(orig);
+  if (JSON.stringify(main(orig, "其他")) !== before) throw Error("other");
+  const result = main(orig,profile);
+  const current = JSON.stringify(result);
+  if (JSON.stringify(main(result,profile)) !== current) throw Error("repeat");
+  const conflict = JSON.parse(current);
+  conflict.proxies[1].port=1;
+  let rejected=false;
+  try { main(conflict,profile); } catch(e) { rejected=true; }
+  if (!rejected) throw Error("conflict");
+  return current;
+})()
+"""
+    proc = sp.run([engine, "-e", swift], input=code, text=True, capture_output=True, timeout=90)
+    r.require(not proc.returncode, "Clash 扩展隔离验收失败，请检查 Swift 和 JavaScriptCore。")
+    result = json.loads(proc.stdout)
+    r.require(result["rules"][7:] == ["MATCH,First"] and len(result["proxies"]) == 2
+              and result["proxies"][0] == dict(name="First", type="socks5", server=r.LOCAL, port=1),
+              "原配置变更。")
+    r.require(result["dns"] == {"enable": False} and result["proxy-groups"] == []
+              and result["proxies"][1] == r.loopback(port, "ClaudeMacRoute-Local"), "扩展目标异常。")
+    return result
+
+
+def acceptance():
+    import diagnostics as d
+    check_mac()
+    binary = r.find_engine()
+    d.simulate()
+    with d.upstream() as protected, d.upstream() as daily:
+        port = r.free_port()
+        cfg = r.config(port, daily.server_address[1], r.loopback(protected.server_address[1], "ClaudeOnly"), True)
+        with r.sandbox(binary, cfg):
+            edited = extension_trial(port)
+            outer = r.free_port()
+            edited["proxies"][0]["port"] = daily.server_address[1]
+            outer_cfg = {**cfg, **edited, "mixed-port": outer}
+            with r.sandbox(binary, outer_cfg):
+                for host in (*r.PROTECTED, "ipwho.is", "ipapi.co", "api.ipwho.is",
+                             "claude.ai.example.org", *r.DAILY):
+                    protected.seen.clear()
+                    daily.seen.clear()
+                    a, b = (protected, daily) if host in (*r.PROTECTED, "ipwho.is", "ipapi.co") else (daily, protected)
+                    r.require(not r.trace(host, outer) and host in a.seen and not b.seen,
+                              f"{host} 的双内核分流不符。")
+    print("隔离验收通过 · 指定订阅、原规则、重复应用、名称冲突、双内核与断线。")
+    print("真实二号、应用代理设置与账号未验证。没有修改当前订阅或安装登录服务。")
 
 
 def clash():
@@ -276,7 +352,7 @@ def tests():
 
 def main():
     import diagnostics
-    actions = dict(wizard=wizard, inventory=check_mac, apps=apps, preferences=preferences,
+    actions = dict(accept=acceptance, wizard=wizard, inventory=check_mac, apps=apps, preferences=preferences,
                    clash=clash, matrix=matrix, shortcuts=lambda: shortcuts(r.load()),
                    terminal=lambda: terminal(r.load()), browser=browser, network=diagnostics.network, rtc=diagnostics.rtc,
                    simulate=diagnostics.simulate, test=tests)

@@ -7,7 +7,7 @@ description: 在新 Mac 上迁移或维护整套 Claude 工作环境，包括二
 
 以本技能目录为工作目录。先看[迁移步骤与验收](references/migration.md)，单项网络问题再看[本机保护说明](references/mac.md)。本技能自带脚本，安装后不依赖仓库。按用户范围执行，咨询或只读诊断时只核对现状。
 
-1. 执行 `python3 scripts/workstation.py inventory`。记录应用、语言、地区、时区、后台服务及候选端口。旧版 ClaudeRouteGuard 仍在运行时保留，不占它的端口。优先复用已有二号。空白 VPS 是单独的生产部署分支，用户明确授权目标、端口、证书披露和服务变更后才能进行。
+1. 执行 `python3 scripts/workstation.py inventory`。仅验收技能或目标机尚未接入二号时，执行 `python3 scripts/workstation.py accept`，区分隔离通过、软件缺失和真实线路未接入。记录应用、语言、地区、时区、后台服务及候选端口。旧版 ClaudeRouteGuard 仍在运行时保留，不占它的端口。优先复用已有二号。空白 VPS 是单独的生产部署分支，用户明确授权目标、端口、证书披露和服务变更后才能进行。
 2. 用户在场可运行 `python3 scripts/workstation.py wizard`。无人值守时分步调用脚本，不通过管道替用户回答确认。缺少应用时用 apps，系统项用 preferences。只处理用户选定的应用和全机偏好。不要擅自注销、关定位、改系统代理、动 GoldCage、切换身份或复制浏览器资料。
 3. 确认日常混合端口、二号固定 IPv4 和接入方式。使用 `python3 scripts/route.py install`，已有本地上游可传 `--daily <日常端口> --upstream <二号端口> --expected <公网IPv4>`。仅预检加 `--check-only`。检测域名得到授权才加 `--ccbaga`，联网诊断可加 `--network`。由用户在本地交互终端的隐藏提示输入订阅。不要读取凭据文件、订阅缓存、既有节点配置、会话记录或私钥，不记录或转述链接。
 4. 需要日常订阅分流时运行 `python3 scripts/workstation.py clash`，只在用户指定订阅合并。原脚本非空时保留其 main，复核名称、规则顺序和恢复方式，按适用权限重新加载。不要改其他订阅、默认策略组或全局模式。

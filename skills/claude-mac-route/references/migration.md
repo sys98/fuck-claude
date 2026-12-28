@@ -5,7 +5,7 @@
 - **同一出口，新 Mac**。不重装 VPS。原二号如果是单节点 Clash HTTPS 链接，在新电脑本机隐藏输入。也可以复用新机上已可用的专属 SOCKS5。后者必须和日常端口不同，且本身没有其他出口回退。
 - **接手一台已配置的 Mac**。先执行 inventory。遇到旧版 ClaudeRouteGuard、同名入口或端口占用先核实，不关闭原服务。历史版本的 `~/Desktop/Claude 本机保护` 和新目录分开。
 - **仅有空白服务器**。查看下方服务器分支。这是另一种可独立部署的实现，不假定与旧服务器相同协议，也不会替换原服务器。
-- **只做诊断**。inventory 仅查看本机状态。simulate 使用临时内核和假上游。install --check-only 使用临时目录和真实联网探测，不写入登录服务。
+- **只做诊断**。inventory 仅查看本机状态。accept 包含 inventory、simulate 和指定订阅的双内核隔离验证。它使用本机 Swift 调用 JavaScriptCore 来运行工具生成的测试脚本，不读用户脚本。simulate 使用临时内核和假上游。install --check-only 使用临时目录和真实联网探测，不写入登录服务。
 - **保持隔离**。GoldCage 的 Docker 桌面、容器数据卷和原来的 VPS 隧道不参与本机迁移。历史住宅链式代理无需复制。不要把服务器口令、支付资料、Claude 身份或订阅文件放进项目。
 
 仓库内用 `./setup.command 操作`。只安装技能时，用 `python3 scripts/workstation.py 操作`。其中 doctor、install、verify、desktop 和 uninstall 属于 `scripts/route.py`。vps 属于 `scripts/vps.py`。

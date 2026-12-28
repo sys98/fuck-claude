@@ -18,31 +18,13 @@ import route as r
 import workstation as w
 import vps
 
-try:
-    import quickjs
-except ImportError:
-    quickjs = None
-
-
 class Migration(unittest.TestCase):
-    @unittest.skipUnless(quickjs, "可选 QuickJS 扩展测试")
     def test_only_named_profile(self):
-        context = quickjs.Context()
-        context.eval(w.extension({"port": 20001, "ccbaga": True}, '测试"订阅'))
-        old = {"proxies": [{"name": "first"}], "rules": ["RULE-SET,AI,First", "MATCH,First"],
-               "proxy-groups": [{"name": "First"}], "dns": {"enable": True}}
-        def apply(cfg, name):
-            return json.loads(context.eval(f"JSON.stringify(main({json.dumps(cfg)},{json.dumps(name)}))"))
-        self.assertEqual(apply(old, "其他"), old)
-        new = apply(old, '测试"订阅')
-        self.assertEqual(new["rules"][7:], old["rules"])
-        self.assertEqual(new["proxies"][:-1], old["proxies"])
-        self.assertEqual(new["proxy-groups"], old["proxy-groups"])
-        self.assertEqual(new["dns"], old["dns"])
-        self.assertEqual(apply(new, '测试"订阅'), new)
-        new["proxies"][-1]["port"] = 1111
-        with self.assertRaises(quickjs.JSException):
-            apply(new, '测试"订阅')
+        cfg = w.extension_trial(20001)
+        for domain in r.DOMAINS:
+            self.assertIn(f"DOMAIN-SUFFIX,{domain},ClaudeMacRoute-Local", cfg["rules"])
+        self.assertIn("DOMAIN,ipwho.is,ClaudeMacRoute-Local", cfg["rules"])
+        self.assertIn("DOMAIN,ipapi.co,ClaudeMacRoute-Local", cfg["rules"])
 
     def test_shell_and_desktop(self):
         with tempfile.TemporaryDirectory(prefix="Mac Test ") as tmp:

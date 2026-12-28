@@ -25,12 +25,12 @@ export PYTHONDONTWRITEBYTECODE=1
 scripts=skills/claude-mac-route/scripts
 if (( $# == 0 )); then set -- wizard; fi
 case "$1" in
-  wizard|inventory|apps|preferences|clash|matrix|shortcuts|terminal|browser|network|rtc|simulate|test)
+  accept|wizard|inventory|apps|preferences|clash|matrix|shortcuts|terminal|browser|network|rtc|simulate|test)
     "$exec_path" "$scripts/workstation.py" "$@" ;;
   --help|-h)
     echo '整机：wizard inventory apps preferences shortcuts terminal browser'
     echo '分流：install doctor verify desktop clash matrix uninstall'
-    echo '诊断：simulate test network rtc'
+    echo '诊断：accept（隔离验收） simulate test network rtc'
     echo '其他：skill（安装技能） vps（仅显示新机计划）'
     echo '查看独立出口参数请运行 ./setup.command install --help' ;;
   vps) shift; "$exec_path" "$scripts/vps.py" "$@" ;;

@@ -2,6 +2,10 @@
 
 从一台新 Mac 开始，依次核对系统偏好、准备应用、接入二号专属出口、保留日常 Clash 订阅、配置浏览器和各个客户端，最后做断线与出口验收。**可以只用 Claude Desktop、终端或 CCBaga，不需要安装 Orca。**
 
+## 已经装了 Baga，先验收
+
+在仓库目录执行 `./setup.command accept`。它会列出本机软件、时区和候选端口，用本机假上游、两个临时 mihomo 和 JavaScriptCore 实测分流与断线，不切换身份或改现有订阅。需要 Apple Command Line Tools 和 mihomo。缺少客户端将单列，不算作客户端已经就绪。**隔离测试通过不代表二号实际在线**，接入后另跑 verify 和 matrix。
+
 ## 复用已有二号
 
 准备新 Mac 上正在运行的日常 Clash 混合端口、二号预期公网 IPv4，以及二号单节点 HTTPS 订阅。也可以用新机本地已有的专属 SOCKS5 端口代替订阅。旧 Mac 的 127.0.0.1 不能直接填到另一台机器。
@@ -55,6 +59,6 @@ cd fuck-claude
 
 - [完整迁移、验收、升级、回滚和服务器说明](skills/claude-mac-route/references/migration.md)
 - [代理模式、后台复检、客户端和故障排查](skills/claude-mac-route/references/mac.md)
-- [自动化测试](tests)可用 `python3 -m unittest discover -s tests -v` 运行。需本机 mihomo 和 Ruby。可选安装 Python 的 quickjs 以验证 Clash 脚本，缺少时对应测试显示跳过。
+- [自动化测试](tests)可用 `python3 -m unittest discover -s tests -v` 运行。需本机 mihomo 和 Ruby。Clash 脚本测试使用 macOS 的 JavaScriptCore 和开发工具中的 Swift，无需 QuickJS。
 
 仓库只提供工具。订阅模式在本机私有目录保存明文节点快照，不保存订阅 URL，不会自动拉取换密后的节点。安全边界是遵守代理的程序。直接从 Dock、独立子进程、远程工作区或其他代理启动要单独核验。
